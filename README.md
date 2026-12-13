@@ -114,7 +114,7 @@ examples/        # exemplos de payload
 
 ## Licença
 
-Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
+Código sob a licença MIT. Veja [`LICENSE`](LICENSE).
 
 ---
 
