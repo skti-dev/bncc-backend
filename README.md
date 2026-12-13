@@ -1,137 +1,121 @@
-## 🚀 BNCC Backend API
+# BNCC Backend API
 
-API para gerenciamento de questões alinhadas à Base Comum Nacional de Currículos (BNCC).
+API em FastAPI e MongoDB para questões alinhadas à BNCC, com login, registro de resultados e log de consumo.
 
-## 💡 O que é a aplicação
+![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776ab?logo=python&logoColor=white)
+![FastAPI 0.104](https://img.shields.io/badge/FastAPI-0.104-009688?logo=fastapi&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47a248?logo=mongodb&logoColor=white)
 
-Esta API fornece endpoints para cadastrar, consultar e gerenciar questões pedagógicas (questões de prova/exercício), incluindo autenticação de usuários e logging centralizado de todos os consumos em uma coleção MongoDB (`LOGS`). A aplicação foi construída para ser leve, extensível e fácil de integrar em ferramentas de autoria e plataformas educacionais.
+![Documentação Swagger da API com as rotas de questões, autenticação, logs e resultados](docs/images/swagger.png)
 
-## ⚙️ Como iniciar
+[Ver outros projetos no hub](https://skti-dev.github.io/portfolio-vue-3/)
 
-1. Instale as dependências:
+## Sobre
 
-```powershell
+É o backend do app [bncc-frontend](https://github.com/skti-dev/bncc-frontend). Para rodar, você precisa de um cluster MongoDB (o código conecta por `mongodb+srv`, como no MongoDB Atlas) e de uma chave para assinar os tokens.
+
+| Facilidade de uso | Status |
+|---|---|
+| Baixa e instala | Funcional |
+
+## Funcionalidades
+
+- Login com e-mail e senha (hash bcrypt) e token JWT.
+- Cadastro e consulta de questões, com paginação, filtro por disciplina e ano e ordem embaralhada.
+- Registro e consulta de resultados, com cálculo do percentual de acerto.
+- Log de cada consumo na coleção `LOGS`, com rota de consulta.
+- Documentação interativa em `/docs`.
+
+## Como usar
+
+### Rodar localmente
+
+Requisitos: [Python](https://www.python.org/) 3.11 ou 3.12, pip e um cluster MongoDB.
+
+```bash
+git clone https://github.com/skti-dev/bncc-backend.git
+cd bncc-backend
+python -m venv .venv
+source .venv/bin/activate   # no Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+cp .env.example .env        # preencha os valores
+uvicorn main:app --reload
 ```
 
-2. Crie um arquivo `.env` na raiz do projeto e informe as chaves necessárias (NÃO inclua valores aqui no README):
+A API fica em http://localhost:8000 e a documentação em http://localhost:8000/docs.
 
-- `MONGODB_PASS`
-- `DATABASE_NAME`
-- `MONGODB_USER`
-- `MONGODB_HOST`
-- `SECRET_KEY`
-- `ALGORITHM`
-- `ACCESS_TOKEN_EXPIRE_MINUTES`
+| Comando | O que faz |
+|---|---|
+| `uvicorn main:app --reload` | Servidor de desenvolvimento |
+| `python main.py` | Servidor em `0.0.0.0:8000` |
+| `python scripts/generate_hashed_cpfs.py entrada.json saida.json` | Gera hashes de senha para carregar usuários |
+| `streamlit run scripts/streamlit_generate.py` | O mesmo, com interface |
 
-Observação: mantenha esses valores seguros e fora do controle de versão. Use um ambiente virtual (venv/virtualenv) por projeto para evitar conflitos de dependências.
+Não há rota de cadastro: os usuários são inseridos direto na coleção `USUARIOS`, com `email` e `senha` (hash). O app também lê `metadata.ano` para escolher as questões.
 
-## ▶️ Como iniciar e acessar a aplicação
+### Autenticação
 
-Executar em desenvolvimento (exemplo):
+Faça `POST /auth/login` com `email` e `senha` e envie o `access_token` recebido no cabeçalho `Authorization: Bearer <token>`. Só `/`, `/health`, `/auth/login`, `/auth/logout` e a documentação dispensam o token.
 
-```powershell
-# a partir da raiz do projeto
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+### Rotas
+
+| Rota | O que faz |
+|---|---|
+| `GET /` e `GET /health` | Estado da API e do banco |
+| `POST /auth/login`, `GET /auth/me`, `POST /auth/logout` | Sessão |
+| `GET /questoes`, `GET /questoes/{id}` | Lista e consulta questões |
+| `POST /questoes/adicionar` | Cadastra uma questão ([exemplo](examples/questoes_adicionar.json)) |
+| `PUT /resultados`, `GET /resultados`, `GET /resultados/{id}` | Resultados |
+| `GET /logs` | Logs de consumo |
+
+## Configuração
+
+```bash
+cp .env.example .env
 ```
 
-Após iniciado consuma as rotas a partir de:
+| Variável | Obrigatória | Para que serve |
+|---|---|---|
+| `MONGODB_USER` | Sim | Usuário do banco |
+| `MONGODB_PASS` | Sim | Senha do banco |
+| `MONGODB_HOST` | Sim | Endereço do cluster |
+| `DATABASE_NAME` | Sim | Nome do banco |
+| `SECRET_KEY` | Sim | Assinatura dos tokens JWT |
+| `ALGORITHM` | Não | Algoritmo do JWT (padrão: `HS256`) |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Não | Validade do token (padrão: 60) |
 
-- API: http://localhost:8000
+As origens liberadas no CORS ficam em `main.py`.
 
-Obs.: a aplicação também pode ser iniciada diretamente com `python main.py` (executa uvicorn internamente).
+## Stack
 
-## 🔐 Autenticação
+- [FastAPI](https://fastapi.tiangolo.com/) e Uvicorn
+- [MongoDB](https://www.mongodb.com/) com PyMongo e Motor
+- Pydantic 2
+- PyJWT e bcrypt
 
-- O login é feito via endpoint `/auth/login` e fornece um JWT chamado `access_token` que deve ser enviado em requisições subsequentes.
-- Por padrão, todas as rotas (exceto `/`, `/health` e `/auth/login`) exigem autenticação via esse cookie.
-
-## 🧭 Rotas disponíveis (método — path — parâmetros)
-
-Nota: a lista abaixo indica os parâmetros esperados (query/path/body). Não inclui a estrutura de retorno.
-
-- GET `/` — sem parâmetros (health básico)
-- GET `/health` — sem parâmetros (health detalhado; checa conexão com MongoDB)
-- Autenticação
-
-  - POST `/auth/login` — body: `email`, `senha`
-  - GET `/auth/me` — sem parâmetros (retorna usuário atual; requer cookie `access_token`)
-  - POST `/auth/logout` — sem parâmetros (remove cookie de sessão)
-- Questões (`/questoes`)
-
-  - GET `/questoes/` — query: `page` (int, >=1, obrigatório), `limit` (int, default 10, 1..20), `disciplina` (opcional, enum), `ano` (opcional, string), `shuffle` (bool, default false)
-  - GET `/questoes/{questao_id}` — path: `questao_id` (string)
-  - POST `/questoes/adicionar` — body: objeto com dados da questão (modelo `QuestaoCreate`)
-- Resultados (`/resultados`)
-
-  - PUT `/resultados/` — body: objeto com dados do resultado (modelo `ResultadoCreate`) - `email`, `disciplina`, `ano`, `respostas`, `pontuacao`, `total_questoes`
-  - GET `/resultados/` — query: `page` (int, default 1), `limit` (int, default 10, 1..50), `disciplina` (opcional, string), `ano` (opcional, int, 1..12), `email` (opcional, string)
-  - GET `/resultados/{resultado_id}` — path: `resultado_id` (string)
-- Logs (`/logs`)
-
-  - GET `/logs` — query: `page` (int, default 1), `limit` (int, default 50, max 200), `origem` (opcional), `resultado` (opcional)
-
-Consulte a documentação interativa em `/docs` para ver os modelos (schemas) e exemplos de body quando necessário.
-
-## 🗂️ Estrutura do projeto
-
-Estrutura principal (resumida):
+## Estrutura
 
 ```
-Backend BNCC/
-├─ main.py                      # Entrypoint da app (FastAPI + middleware)
-├─ connection.py                # Conexão com MongoDB (pymongo + opcional Motor)
-├─ requirements.txt             # Dependências do projeto
-├─ README.md                    # Este arquivo
-├─ config/
-│  └─ settings.py               # Configurações e nomes de variáveis de ambiente
-├─ routers/
-│  ├─ api_routes.py             # Router raiz (include outros routers)
-│  ├─ auth_routes.py            # Rotas de autenticação (login, logout, me)
-│  ├─ questao_routes.py         # Rotas para CRUD/listagem de questões
-│  ├─ resultado_routes.py       # Rotas para salvar/consultar resultados de provas
-│  └─ logs_routes.py            # Rotas para consulta de logs
-├─ models/
-│  ├─ questao_model.py          # Modelos Pydantic (QuestaoCreate, QuestaoResponse, enums)
-│  └─ resultado_model.py        # Modelos Pydantic (ResultadoCreate, ResultadoResponse, QuestionResult)
-├─ services/
-│  ├─ auth_service.py           # Lógica de autenticação e token JWT
-│  ├─ questao_service.py        # Regras de negócio das questões
-│  ├─ resultado_service.py      # Regras de negócio dos resultados (com cálculo automático de percentual)
-│  ├─ log_service.py            # Serviço de logging síncrono (pymongo)
-│  ├─ log_service_async.py      # Serviço de logging assíncrono (Motor)
-│  └─ erros.py                  # Exceções customizadas
-├─ dependencies/
-│  └─ auth.py                   # Dependência para obter o usuário atual
-├─ scripts/                      # Scripts utilitários (ex.: geradores, imports)
-└─ examples/                     # Exemplos de payloads JSON
+main.py          # aplicação, CORS e middleware de log e autenticação
+connection.py    # conexão com o MongoDB
+config/          # variáveis e nomes das coleções
+routers/         # rotas
+services/        # regras de negócio
+models/          # modelos Pydantic
+dependencies/    # usuário autenticado
+scripts/         # geração de hashes de senha
+examples/        # exemplos de payload
 ```
 
-## 📝 Logs
+## Créditos e avisos
 
-- Todos os consumos da API são registrados na coleção MongoDB indicada por `LOG_COLLECTION` (por padrão `LOGS`).
-- Cada documento de log inclui, tipicamente:
-  - `origem_consumo` (origem do request — p.ex. IP ou identificador de middleware)
-  - `resultado_consumo` (ex.: `sucesso`, `erro`, `unauthenticated`, `preflight`)
-  - `endpoint` (rota acessada)
-  - `detalhes` (objeto com dados adicionais da operação — method, path, query, usuário, mensagens, exceções)
-  - `timestamp`
+- Projeto escolar feito em grupo na organização [projcdv1-cmd](https://github.com/projcdv1-cmd). Este repositório é um fork de [projcdv1-cmd/bncc-backend](https://github.com/projcdv1-cmd/bncc-backend).
+- Habilidades: [Base Nacional Comum Curricular](https://basenacionalcomum.mec.gov.br/) (MEC). Projeto independente, sem vínculo com o MEC.
 
-Importante: antes de logar, avalie a necessidade de mascarar ou não inserir dados sensíveis no campo `detalhes` (PII, tokens, senhas). O projeto já evita inserir senhas em logs, mas revise conforme sua política de segurança.
+## Licença
 
-## 🛠️ Tecnologias utilizadas
+A licença deste projeto está sendo definida com os coautores. Por enquanto não há arquivo `LICENSE`.
 
-- Python 3.11/3.12
-- FastAPI — framework web ASGI
-- Uvicorn — servidor ASGI
-- PyMongo — cliente MongoDB síncrono
-- Motor — cliente MongoDB assíncrono (opcional, usado pelo serviço de logs assíncronos)
-- Pydantic (v2) — validação e serialização de modelos
-- python-dotenv — carregamento de variáveis de ambiente
-- passlib / bcrypt — hashing de senhas (dependência do auth)
+---
 
-## ⚠️ Observações finais
-
-- Recomenda-se rodar a aplicação em um ambiente virtual isolado (venv/virtualenv) para evitar conflitos de dependências com outras ferramentas instaladas globalmente.
-
-Desenvolvido por Augusto Seabra
+Feito por [Augusto Seabra](https://github.com/skti-dev) · parte do [hub de projetos](https://skti-dev.github.io/portfolio-vue-3/)
